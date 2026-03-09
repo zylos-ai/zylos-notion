@@ -84,6 +84,12 @@ npm run cli -- config set-default-parent <page_id>
 npm run cli -- config set-default-db <database_id>
 ```
 
+## Testing
+
+```bash
+npm test
+```
+
 ## Project Layout
 
 ```text

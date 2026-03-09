@@ -19,6 +19,7 @@ lifecycle:
     post-upgrade: hooks/post-upgrade.js
   preserve:
     - config.json
+    - .env
     - data/
 
 upgrade:

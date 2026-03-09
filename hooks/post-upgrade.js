@@ -4,26 +4,7 @@
  */
 
 import fs from 'fs';
-import path from 'path';
-
-const HOME = process.env.HOME || '';
-const CONFIG_PATH = path.join(HOME, 'zylos/components/notion/config.json');
-
-const DEFAULTS = {
-  enabled: true,
-  notionVersion: '2022-06-28',
-  request: {
-    timeoutMs: 15000,
-    retries: 1,
-  },
-  defaults: {
-    parentPageId: '',
-    databaseId: '',
-  },
-  output: {
-    truncateTextAt: 2000,
-  },
-};
+import { DEFAULT_CONFIG, CONFIG_PATH } from '../src/lib/config.js';
 
 function mergeDeep(base, input) {
   if (!input || typeof input !== 'object') return { ...base };
@@ -54,7 +35,7 @@ if (!fs.existsSync(CONFIG_PATH)) {
 
 try {
   const raw = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
-  const merged = mergeDeep(DEFAULTS, raw);
+  const merged = mergeDeep(DEFAULT_CONFIG, raw);
 
   let changed = false;
   if (JSON.stringify(raw) !== JSON.stringify(merged)) {

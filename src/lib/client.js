@@ -68,7 +68,12 @@ export async function withRetry(fn) {
       if (i === retries || !canRetry(err)) {
         throw err;
       }
-      const backoffMs = 250 * (i + 1);
+      const retryAfterSec = isNotionClientError(err) && err.headers
+        ? Number(err.headers.get?.('retry-after') || err.headers['retry-after'] || 0)
+        : 0;
+      const backoffMs = retryAfterSec > 0
+        ? retryAfterSec * 1000
+        : Math.min(250 * Math.pow(2, i), 10000);
       await new Promise((resolve) => setTimeout(resolve, backoffMs));
     }
   }
