@@ -105,7 +105,7 @@ function printResult(result, json) {
   if (result.results && Array.isArray(result.results)) {
     console.log(`Found ${result.total} result(s):`);
     for (const item of result.results) {
-      console.log(`  [${item.object}] ${item.title}  ${item.url || item.id}`);
+      console.log(`  [${item.object}] ${item.title || '(untitled)'}  ${item.url || item.id}`);
     }
     return;
   }
@@ -113,13 +113,13 @@ function printResult(result, json) {
   if (result.pages && Array.isArray(result.pages)) {
     console.log(`${result.total} row(s):`);
     for (const page of result.pages) {
-      console.log(`  ${page.title}  ${page.url || page.id}`);
+      console.log(`  ${page.title || '(untitled)'}  ${page.url || page.id}`);
     }
     return;
   }
 
   if (result.blocks && result.title) {
-    console.log(`# ${result.title}\n`);
+    console.log(`# ${result.title || '(untitled)'}\n`);
     for (const line of result.blocks.lines || []) {
       console.log(line);
     }
@@ -130,7 +130,7 @@ function printResult(result, json) {
   }
 
   if (result.url && result.title && result.id) {
-    console.log(`Created: ${result.title}  ${result.url}`);
+    console.log(`Created: ${result.title || '(untitled)'}  ${result.url}`);
     return;
   }
 
