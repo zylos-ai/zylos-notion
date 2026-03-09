@@ -96,6 +96,49 @@ function printResult(result, json) {
     return;
   }
 
+  // Human-readable output
+  if (result.connection) {
+    console.log(`Connected as: ${result.connection.userName || result.connection.userId} (${result.connection.userType})`);
+    return;
+  }
+
+  if (result.results && Array.isArray(result.results)) {
+    console.log(`Found ${result.total} result(s):`);
+    for (const item of result.results) {
+      console.log(`  [${item.object}] ${item.title}  ${item.url || item.id}`);
+    }
+    return;
+  }
+
+  if (result.pages && Array.isArray(result.pages)) {
+    console.log(`${result.total} row(s):`);
+    for (const page of result.pages) {
+      console.log(`  ${page.title}  ${page.url || page.id}`);
+    }
+    return;
+  }
+
+  if (result.blocks && result.title) {
+    console.log(`# ${result.title}\n`);
+    for (const line of result.blocks.lines || []) {
+      console.log(line);
+    }
+    if (result.blocks.hasMore) {
+      console.log('\n... (more blocks available, use --max-blocks to increase)');
+    }
+    return;
+  }
+
+  if (result.url && result.title && result.id) {
+    console.log(`Created: ${result.title}  ${result.url}`);
+    return;
+  }
+
+  if (result.blockCount !== undefined) {
+    console.log(`Appended ${result.blockCount} block(s).`);
+    return;
+  }
+
   console.log(JSON.stringify(result, null, 2));
 }
 

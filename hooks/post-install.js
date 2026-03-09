@@ -16,7 +16,7 @@ const INITIAL_CONFIG = {
   notionVersion: '2022-06-28',
   request: {
     timeoutMs: 15000,
-    retries: 1,
+    retries: 3,
   },
   defaults: {
     parentPageId: '',

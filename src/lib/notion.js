@@ -1,4 +1,5 @@
 import { getClient, withRetry } from './client.js';
+import { getConfig } from './config.js';
 
 function plainText(rich = []) {
   if (!Array.isArray(rich)) return '';
@@ -59,6 +60,31 @@ function summarizeBlock(block) {
   return '';
 }
 
+function chunkText(text, maxLen) {
+  if (!maxLen || maxLen <= 0) maxLen = 2000;
+  if (text.length <= maxLen) return [text];
+  const chunks = [];
+  let remaining = text;
+  while (remaining.length > 0) {
+    chunks.push(remaining.slice(0, maxLen));
+    remaining = remaining.slice(maxLen);
+  }
+  return chunks;
+}
+
+function textToBlocks(text) {
+  if (!text) return [];
+  const limit = getConfig().output.truncateTextAt || 2000;
+  const chunks = chunkText(text, limit);
+  return chunks.map((chunk) => ({
+    object: 'block',
+    type: 'paragraph',
+    paragraph: {
+      rich_text: [{ type: 'text', text: { content: chunk } }],
+    },
+  }));
+}
+
 function mapSearchResult(item) {
   if (item.object === 'page') {
     return {
@@ -91,17 +117,35 @@ function mapSearchResult(item) {
 
 async function listBlockTexts(blockId, maxBlocks = 100) {
   const notion = getClient();
-  const response = await withRetry(() =>
-    notion.blocks.children.list({
-      block_id: blockId,
-      page_size: maxBlocks,
-    })
-  );
+  const allResults = [];
+  let cursor = undefined;
+
+  while (allResults.length < maxBlocks) {
+    const pageSize = Math.min(100, maxBlocks - allResults.length);
+    const response = await withRetry(() =>
+      notion.blocks.children.list({
+        block_id: blockId,
+        page_size: pageSize,
+        ...(cursor ? { start_cursor: cursor } : {}),
+      })
+    );
+
+    allResults.push(...response.results);
+
+    if (!response.has_more || !response.next_cursor) {
+      return {
+        hasMore: false,
+        nextCursor: null,
+        lines: allResults.map(summarizeBlock).filter(Boolean),
+      };
+    }
+    cursor = response.next_cursor;
+  }
 
   return {
-    hasMore: response.has_more,
-    nextCursor: response.next_cursor,
-    lines: response.results.map(summarizeBlock).filter(Boolean),
+    hasMore: true,
+    nextCursor: cursor,
+    lines: allResults.map(summarizeBlock).filter(Boolean),
   };
 }
 
@@ -178,25 +222,7 @@ export async function queryDatabase(databaseId, limit = 10) {
 
 export async function createPageUnderPage(parentPageId, title, content = '') {
   const notion = getClient();
-
-  const children = content
-    ? [
-        {
-          object: 'block',
-          type: 'paragraph',
-          paragraph: {
-            rich_text: [
-              {
-                type: 'text',
-                text: {
-                  content,
-                },
-              },
-            ],
-          },
-        },
-      ]
-    : [];
+  const children = textToBlocks(content);
 
   const page = await withRetry(() =>
     notion.pages.create({
@@ -238,25 +264,7 @@ async function getDatabaseTitleProperty(databaseId) {
 export async function createPageInDatabase(databaseId, title, content = '') {
   const notion = getClient();
   const titleProperty = await getDatabaseTitleProperty(databaseId);
-
-  const children = content
-    ? [
-        {
-          object: 'block',
-          type: 'paragraph',
-          paragraph: {
-            rich_text: [
-              {
-                type: 'text',
-                text: {
-                  content,
-                },
-              },
-            ],
-          },
-        },
-      ]
-    : [];
+  const children = textToBlocks(content);
 
   const page = await withRetry(() =>
     notion.pages.create({
@@ -286,25 +294,14 @@ export async function createPageInDatabase(databaseId, title, content = '') {
 
 export async function appendParagraph(pageId, text) {
   const notion = getClient();
+  const blocks = textToBlocks(text);
+  if (blocks.length === 0) {
+    return { blockCount: 0 };
+  }
   const response = await withRetry(() =>
     notion.blocks.children.append({
       block_id: pageId,
-      children: [
-        {
-          object: 'block',
-          type: 'paragraph',
-          paragraph: {
-            rich_text: [
-              {
-                type: 'text',
-                text: {
-                  content: text,
-                },
-              },
-            ],
-          },
-        },
-      ],
+      children: blocks,
     })
   );
 
