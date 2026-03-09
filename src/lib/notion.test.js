@@ -31,7 +31,7 @@ mock.module('@notionhq/client', {
 // Set env before importing
 process.env.NOTION_API_KEY = 'ntn_test_key';
 
-const { testConnection, searchWorkspace, getPage, appendParagraph, createPageUnderPage } = await import('./notion.js');
+const { testConnection, searchWorkspace, getPage, appendParagraph, createPageUnderPage, chunkText } = await import('./notion.js');
 
 describe('testConnection', () => {
   beforeEach(() => {
@@ -201,5 +201,36 @@ describe('createPageUnderPage', () => {
     await createPageUnderPage('parent1', 'Empty Note');
     const callArgs = mockClient.pages.create.mock.calls[0].arguments[0];
     assert.equal(callArgs.children.length, 0);
+  });
+});
+
+describe('chunkText', () => {
+  it('returns single chunk for short text', () => {
+    assert.deepEqual(chunkText('hello', 10), ['hello']);
+  });
+
+  it('splits at paragraph boundary when possible', () => {
+    const text = 'aaa\n\nbbb\n\nccc';
+    // maxLen=10: 'aaa\n\nbbb\n\n' — paragraph break at index 8, cut includes \n\n
+    const chunks = chunkText(text, 10);
+    assert.equal(chunks[0], 'aaa\n\nbbb\n\n');
+    assert.equal(chunks[1], 'ccc');
+  });
+
+  it('falls back to newline boundary', () => {
+    const text = 'aaaa\nbbbb\ncccc';
+    // maxLen=11: no \n\n, newline at pos 9, cut at 10 (includes \n)
+    const chunks = chunkText(text, 11);
+    assert.equal(chunks[0], 'aaaa\nbbbb\n');
+    assert.equal(chunks[1], 'cccc');
+  });
+
+  it('does not split surrogate pairs', () => {
+    // 𝕳 is U+1D573, encoded as surrogate pair \uD835\uDD73
+    const text = 'a'.repeat(9) + '𝕳' + 'b'.repeat(5);
+    // maxLen=10: offset 10 lands between surrogates of 𝕳 — should step back
+    const chunks = chunkText(text, 10);
+    assert.ok(!chunks[0].endsWith('\uD835'), 'should not end with high surrogate');
+    assert.equal(chunks[0], 'a'.repeat(9));
   });
 });

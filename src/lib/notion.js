@@ -60,14 +60,36 @@ function summarizeBlock(block) {
   return '';
 }
 
-function chunkText(text, maxLen) {
+export function chunkText(text, maxLen) {
   if (!maxLen || maxLen <= 0) maxLen = 2000;
   if (text.length <= maxLen) return [text];
   const chunks = [];
   let remaining = text;
-  while (remaining.length > 0) {
-    chunks.push(remaining.slice(0, maxLen));
-    remaining = remaining.slice(maxLen);
+  while (remaining.length > maxLen) {
+    let cut = maxLen;
+    // Try to split at a paragraph boundary (\n\n)
+    const parIdx = remaining.lastIndexOf('\n\n', cut);
+    if (parIdx > maxLen * 0.3) {
+      cut = parIdx + 2; // include the double newline in current chunk
+    } else {
+      // Fall back to single newline
+      const nlIdx = remaining.lastIndexOf('\n', cut);
+      if (nlIdx > maxLen * 0.3) {
+        cut = nlIdx + 1;
+      }
+      // Otherwise keep maxLen — but avoid splitting surrogate pairs
+      else if (cut < remaining.length) {
+        const code = remaining.charCodeAt(cut - 1);
+        if (code >= 0xd800 && code <= 0xdbff) {
+          cut--; // high surrogate at boundary — step back one
+        }
+      }
+    }
+    chunks.push(remaining.slice(0, cut));
+    remaining = remaining.slice(cut);
+  }
+  if (remaining.length > 0) {
+    chunks.push(remaining);
   }
   return chunks;
 }
